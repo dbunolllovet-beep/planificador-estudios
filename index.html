@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mi planificador de estudios</title>
+<meta name="claude:search" content="Planificador de estudios con cuestionario inicial. Crea un horario diario con bloques de estudio, descansos y comidas, calcula la media semanal de horas y reajusta el plan solo cuando surge un imprevisto. Incluye fechas de exámenes y trabajos y una lista de ejercicios y asignaturas que se pueden añadir y quitar, para no ir con prisas. Pensado para estudiantes de FP. Los datos se guardan en el propio dispositivo. Parecido a una agenda con técnica Pomodoro.">
+<style>
+:root{--bg:#eef2f7;--card:#fff;--ink:#14213d;--mut:#5d6b82;--ac:#2563a8;--acs:#e0ebf8;--onac:#fff;--wn:#b45309;--ln:#d9e1ec;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1424;--card:#141f35;--ink:#e6ecf7;--mut:#93a3bf;--ac:#6fb1f2;--acs:#1d2e4d;--onac:#0c1424;--wn:#f59e0b;--ln:#25344f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1424;--card:#141f35;--ink:#e6ecf7;--mut:#93a3bf;--ac:#6fb1f2;--acs:#1d2e4d;--onac:#0c1424;--wn:#f59e0b;--ln:#25344f;color-scheme:dark}
+html{background:var(--bg);scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.55rem;font-weight:800;letter-spacing:-.01em;margin:.3em 0 .6em}
+h2{font-size:1.15rem;margin:0 0 .3em}h3{font-size:1rem;margin:0 0 .3em}p{margin:.4em 0}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:12px;padding:14px;margin:12px 0}
+.mut{color:var(--mut);font-size:.9rem}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:10px 14px;background:var(--ac);color:var(--onac);cursor:pointer}
+button.g{background:var(--acs);color:var(--ac)}
+button:disabled{opacity:.6}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--ln);border-radius:10px;padding:9px;width:100%}
+input[type=checkbox]{width:22px;height:22px;padding:0;accent-color:var(--ac);flex:none}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.tabs{display:flex;gap:6px}.tabs button{flex:1;background:var(--card);color:var(--mut);border:1px solid var(--ln)}.tabs .on{background:var(--ac);color:var(--onac);border-color:var(--ac)}
+.row{display:flex;gap:8px;align-items:center}
+.sp{justify-content:space-between;text-align:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:8px}
+.bar{height:10px;border-radius:6px;background:var(--acs);overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:var(--ac)}
+.blk{display:flex;gap:10px;align-items:center;padding:9px 0 9px 10px;border-bottom:1px solid var(--ln)}.blk:last-child{border-bottom:0}
+.sm{padding-left:46px}
+.t{font-variant-numeric:tabular-nums;color:var(--mut);min-width:92px;font-size:.88rem}
+.dn{opacity:.5}
+big{font-size:1.4rem;font-weight:800;display:block}
+.tabs button{padding:9px 2px;font-size:.86rem}.tg{display:inline-block;border-radius:8px;padding:1px 8px;font-size:.8rem;font-weight:700;background:var(--acs);color:var(--ac)}.tg.w{background:transparent;border:1px solid var(--wn);color:var(--wn)}.x{background:transparent;color:var(--mut);padding:4px 8px;margin-left:auto}
+</style></head>
+<body><div id="app"></div>
+<script>
+const DAYS=['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'],DF=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'];
+const KEY='planificador-estudios-v1';
+const DEF={name:'',fp:'',subs:'',focus:null,hours:[2,2,2,2,2,3,3],brk:10,lunch:'14:00',dinner:'21:00',start:'09:00',end:'22:00'};
+const Q=[
+{k:'name',q:'¿Cómo te llamas?',t:'text',ph:'Tu nombre'},
+{k:'fp',q:'¿Qué FP o ciclo estudias?',t:'text',ph:'Ej.: Cuidados Auxiliares de Enfermería'},
+{k:'subs',q:'¿Qué asignaturas o temas quieres repasar? Sepáralos con comas.',t:'text',ph:'Ej.: Anatomía, Higiene, Constantes vitales'},
+{k:'focus',q:'¿Tienes dificultades para concentrarte?',t:'yn',h:'Si dices que sí, haré bloques cortos de 25 minutos, con más descansos y trucos de enfoque.'},
+{k:'hours',q:'¿Cuántas horas quieres estudiar cada día?',t:'hours',h:'Puedes cambiarlas cuando quieras. Con ellas calculo la media de la semana.'},
+{k:'brk',q:'¿Cuánto quieres descansar entre bloques?',t:'sel',o:[5,10,15,20]},
+{k:'lunch',q:'¿A qué hora comes?',t:'time'},
+{k:'dinner',q:'¿A qué hora cenas?',t:'time'},
+{k:'win',q:'¿En qué franja del día puedes estudiar?',t:'win'}];
+const TF=['Empieza por lo más fácil para arrancar con ganas.','Deja el móvil en otra habitación durante cada bloque.','Apunta en un papel lo que te distrae y mira la lista en el descanso.','En los descansos muévete o mira por la ventana, sin pantallas.'];
+const TG=['Antes de empezar, decide qué vas a lograr en cada bloque.','Repasa en voz alta lo que acabas de estudiar.','Alterna asignaturas para que no se te haga pesado.'];
+const $=s=>document.querySelector(s),pad=n=>String(n).padStart(2,'0');
+const E=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt=n=>String(Math.round(n*100)/100).replace('.',','),q4=x=>Math.round(x*4)/4;
+const dk=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const monday=d=>{const x=new Date(d);x.setHours(0,0,0,0);x.setDate(x.getDate()-((x.getDay()+6)%7));return x};
+const m2t=m=>pad(Math.floor(m/60))+':'+pad(m%60),t2m=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
+const MON=()=>dk(monday(new Date())),TI=()=>(new Date().getDay()+6)%7;
+const dateKey=i=>{const d=monday(new Date());d.setDate(d.getDate()+i);return dk(d)};
+function load(){try{const r=localStorage.getItem(KEY);if(r)return Object.assign({p:null,weeks:{},done:{},ev:[],ex:[]},JSON.parse(r))}catch(e){}return{p:null,weeks:{},done:{},ev:[],ex:[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let S=load(),tab='hoy',W=null,msg='',tip='';
+function wk(){const k=MON();if(!S.weeks[k])S.weeks[k]={h:[...S.p.hours],log:[]};return S.weeks[k]}
+const col=s=>`hsl(${(Math.max(0,S.p.subs.indexOf(s))*67+210)%360} 55% 50%)`;
+function gen(di,hrs){const p=S.p,bl=p.focus?25:50,br=p.focus?Math.max(p.brk,5):p.brk,subs=p.subs.length?p.subs:['Estudio'];
+ const M=[['Comida',t2m(p.lunch),t2m(p.lunch)+60],['Cena',t2m(p.dinner),t2m(p.dinner)+45]];
+ let t=t2m(p.start),end=t2m(p.end),left=Math.round(hrs*60),b=[],n=0;const pl=mkPool(subs,di);
+ while(left>0&&t<end){
+  const mm=M.find(x=>t>=x[1]&&t<x[2]);if(mm){t=mm[2];continue}
+  const nx=M.filter(x=>x[1]>t).sort((a,c)=>a[1]-c[1])[0];
+  let len=Math.min(bl,left);if(nx&&t+len>nx[1]){len=nx[1]-t;if(len<15){t=nx[1];continue}}
+  if(t+len>end)len=end-t;if(len<10)break;
+  b.push({k:'s',s:t,e:t+len,sub:pl[(n+di)%pl.length],n});n++;left-=len;t+=len;
+  if(left>0&&!(nx&&t+br>nx[1])){b.push({k:'d',s:t,e:t+br});t+=br}}
+ if(hrs>0)M.forEach(x=>{if(x[1]>=t2m(p.start)&&x[2]<=end)b.push({k:'m',l:x[0],s:x[1],e:x[2]})});
+ return{b:b.sort((a,c)=>a.s-c.s),left}}
+function stats(){const w=wk();let plan=0,done=0;w.h.forEach((h,i)=>{plan+=h;gen(i,h).b.forEach(b=>{if(b.k==='s'&&S.done[dateKey(i)+'#'+b.n])done+=(b.e-b.s)/60})});return{plan,done}}
+function ltip(){const a=S.p.focus?TF:TG;return a[(TI()+new Date().getDate())%a.length]}
+async function aiTip(){const b=$('#ai');if(b){b.disabled=true;b.textContent='Pensando…'}
+ try{const a=await LanguageModel.availability();if(a==='unavailable')throw 0;const s=await LanguageModel.create();
+  tip=await s.prompt(`Da un consejo de estudio breve (máximo 2 frases, en español) para ${S.p.name||'un estudiante'} de FP${S.p.fp?' ('+S.p.fp+')':''}. ${S.p.focus?'Le cuesta concentrarse.':''} Hoy estudia ${fmt(wk().h[TI()])} horas.`);s.destroy()}
+ catch(e){tip=ltip()}
+ draw()}
+function tg(id){if(S.done[id])delete S.done[id];else S.done[id]=1;save();draw()}
+function ed(i,v){wk().h[i]=Math.max(0,Math.min(12,parseFloat(v)||0));save();draw()}
+function inc(){const w=wk(),d=+$('#iday').value,lost=parseFloat($('#ih').value)||0,ti=TI();
+ if(lost<=0){msg='Indica cuántas horas pierdes.';return draw()}
+ const take=Math.min(lost,w.h[d]);if(take<=0){msg='Ese día no tenía horas planificadas.';return draw()}
+ w.h[d]=q4(w.h[d]-take);
+ const cand=[0,1,2,3,4,5,6].filter(i=>i!==d&&i>=ti),cap=Math.max(8,...S.p.hours)+1,add={};let left=take;
+ while(left>=0.25&&cand.length){const c=cand.filter(i=>w.h[i]+0.25<=cap+1e-9).sort((a,b)=>w.h[a]-w.h[b])[0];if(c===undefined)break;w.h[c]=q4(w.h[c]+0.25);add[c]=(add[c]||0)+0.25;left-=0.25}
+ const parts=Object.keys(add).map(i=>`${DAYS[i]} +${fmt(add[i])} h`).join(', ');
+ w.log.unshift(`${DF[d]}: −${fmt(take)} h${parts?'. Reparto: '+parts:''}${left>=0.25?`. No caben ${fmt(left)} h más: amplía tu franja o sube las horas máximas`:''}`);
+ w.log=w.log.slice(0,6);msg=`Plan reajustado. Nueva media: ${fmt(w.h.reduce((a,b)=>a+b,0)/7)} h al día.`;save();draw()}
+function wiz(){const q=Q[W.i],a=W.a;let f='';
+ if(q.t==='text')f=`<input id="f" value="${E(a[q.k])}" placeholder="${E(q.ph)}">`;
+ if(q.t==='yn')f=`<div class="row"><button class="${a.focus===true?'':'g'}" onclick="W.a.focus=true;msg='';draw()">Sí</button><button class="${a.focus===false?'':'g'}" onclick="W.a.focus=false;msg='';draw()">No</button></div>`;
+ if(q.t==='hours')f=`<div class="grid">${DAYS.map((d,i)=>`<label class="mut">${d}<input type="number" min="0" max="12" step="0.25" value="${a.hours[i]}" data-d="${i}"></label>`).join('')}</div>`;
+ if(q.t==='sel')f=`<select id="f">${q.o.map(o=>`<option value="${o}" ${o==a.brk?'selected':''}>${o} min</option>`).join('')}</select>`;
+ if(q.t==='time')f=`<input id="f" type="time" value="${a[q.k]}">`;
+ if(q.t==='win')f=`<div class="row"><input id="f" type="time" value="${a.start}"><span>a</span><input id="f2" type="time" value="${a.end}"></div>`;
+ return `<div class="card"><h2>${q.q}</h2>${q.h?`<p class="mut">${q.h}</p>`:''}${f}${msg?`<p style="color:var(--wn)">${msg}</p>`:''}<div class="row" style="margin-top:14px">${W.i?'<button class="g" onclick="back()">Atrás</button>':''}<button onclick="next()">${W.i<Q.length-1?'Siguiente':'Crear mi plan'}</button></div></div>`}
+function back(){W.i--;msg='';draw()}
+function next(){const q=Q[W.i],a=W.a,f=$('#f');
+ if(q.t==='text')a[q.k]=f.value.trim();
+ else if(q.t==='yn'){if(a.focus===null){msg='Elige una opción.';return draw()}}
+ else if(q.t==='hours')document.querySelectorAll('[data-d]').forEach(x=>a.hours[x.dataset.d]=Math.max(0,Math.min(12,parseFloat(x.value)||0)));
+ else if(q.t==='sel')a.brk=+f.value;
+ else if(q.t==='time')a[q.k]=f.value||a[q.k];
+ else if(q.t==='win'){a.start=f.value||a.start;a.end=$('#f2').value||a.end;if(t2m(a.end)-t2m(a.start)<120){msg='La franja debe durar al menos 2 horas.';return draw()}}
+ msg='';if(W.i<Q.length-1){W.i++;return draw()}
+ S.p={name:a.name,fp:a.fp,subs:String(a.subs).split(',').map(s=>s.trim()).filter(Boolean),focus:a.focus,hours:a.hours,brk:a.brk,lunch:a.lunch,dinner:a.dinner,start:a.start,end:a.end};
+ delete S.weeks[MON()];W=null;tab='hoy';save();draw()}
+function redo(){W={i:0,a:{...S.p,subs:S.p.subs.join(', '),hours:[...S.p.hours]}};msg='';draw()}
+function imp(){try{const o=JSON.parse($('#bk').value);if(!o||!o.p)throw 0;S=Object.assign({weeks:{},done:{},ev:[],ex:[]},o);save();draw()}catch(e){$('#bk').value='';$('#bk').placeholder='El texto no es una copia válida.'}}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+const dl=s=>Math.round((new Date(s+'T00:00:00')-new Date(dk(new Date())+'T00:00:00'))/864e5);
+const fd=s=>new Date(s+'T00:00:00').toLocaleDateString('es-ES',{day:'numeric',month:'short'});
+const fecha=(s,o)=>{const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+o);return dk(d)};
+const subOpts=()=>['General',...S.p.subs].map(s=>`<option>${E(s)}</option>`).join('');
+function mkPool(subs,di){const ds=new Date(dateKey(di)+'T00:00:00').getTime(),Wt={};
+ (S.ev||[]).forEach(e=>{const d=Math.round((new Date(e.date+'T00:00:00')-ds)/864e5);if(d>=0&&subs.includes(e.sub)){const w=d<=3?4:d<=7?3:d<=14?2:1;Wt[e.sub]=Math.max(Wt[e.sub]||1,w)}});
+ const mx=Math.max(1,...subs.map(s=>Wt[s]||1)),o=[];for(let r=0;r<mx;r++)subs.forEach(s=>{if((Wt[s]||1)>r)o.push(s)});return o}
+const subAdd=()=>`<div class="row" style="margin-bottom:8px"><input id="ns" placeholder="Nueva asignatura" aria-label="Nueva asignatura"><button class="g" style="white-space:nowrap" onclick="addSub()">Añadir asignatura</button></div>`;
+function addSub(){const el=$('#ns'),v=el.value.trim();
+ if(!v){msg='Escribe el nombre de la asignatura.';return draw()}
+ if(S.p.subs.some(s=>s.toLowerCase()===v.toLowerCase())){msg='Esa asignatura ya existe.';return draw()}
+ S.p.subs.push(v);msg='';save();
+ if(tab==='aju')return draw();
+ document.querySelectorAll('#evs,#exs').forEach(s=>{s.innerHTML=subOpts();s.value=v});el.value='';el.placeholder='Añadida: '+v}
+function delSub(i){S.p.subs.splice(i,1);save();draw()}
+function addEv(){const n=$('#evn').value.trim(),d=$('#evd').value;if(!n||!d){msg='Escribe el nombre y la fecha.';return draw()}
+ S.ev.push({id:uid(),name:n,sub:$('#evs').value,date:d,type:$('#evt').value});msg='';save();draw()}
+function addEx(){const n=$('#exn').value.trim();if(!n){msg='Escribe el ejercicio.';return draw()}
+ S.ex.push({id:uid(),name:n,sub:$('#exs').value,due:$('#exd').value,done:0});msg='';save();draw()}
+function del(k,id){S[k]=S[k].filter(x=>x.id!==id);save();draw()}
+function tgx(id){const x=S.ex.find(y=>y.id===id);if(x)x.done=x.done?0:1;save();draw()}
+function fechas(){const ev=[...S.ev].sort((a,b)=>a.date<b.date?-1:1),up=ev.filter(e=>dl(e.date)>=0),pa=ev.filter(e=>dl(e.date)<0);
+ const row=e=>{const l=dl(e.date),b=l<=3?['Apurado','w']:l<=7?['Toca empezar','w']:['Con tiempo',''],st=fecha(e.date,e.type==='Trabajo'?-10:-7);
+  return `<div class="blk" style="border-left:4px solid ${col(e.sub)}"><span style="flex:1"><b>${E(e.name)}</b> <span class="tg ${l<0?'':b[1]}">${l<0?'Pasado':b[0]}</span><br><span class="mut">${e.type}, ${E(e.sub)}, ${fd(e.date)}${l>=0?' ('+(l===0?'hoy':l===1?'mañana':'en '+l+' días')+')':''}</span>${l>=0?`<br><span class="mut">Sin prisas: empieza el ${fd(st)} y termina el ${fd(fecha(e.date,-2))}. Los 2 últimos días son para repasar.</span>`:''}</span><button class="x" onclick="del('ev','${e.id}')" aria-label="Borrar">✕</button></div>`};
+ return `<div class="card"><h3>Añadir examen o trabajo</h3><input id="evn" placeholder="Ej.: Examen de anatomía" style="margin-bottom:8px"><div class="row" style="margin-bottom:8px"><select id="evt"><option>Examen</option><option>Trabajo</option></select><select id="evs">${subOpts()}</select></div>${subAdd()}<input id="evd" type="date" aria-label="Fecha" style="margin-bottom:8px"><button onclick="addEv()">Guardar fecha</button>${msg?`<p style="color:var(--wn)">${msg}</p>`:''}</div>
+<div class="card"><h3>Próximas fechas</h3><p class="mut">Las asignaturas con una fecha cerca salen más veces en tu horario.</p>${up.map(row).join('')||'<p class="mut">Aún no hay fechas. Añade tu próximo examen o trabajo.</p>'}</div>${pa.length?`<div class="card"><h3>Pasadas</h3>${pa.map(row).join('')}</div>`:''}`}
+function ejer(){const ex=[...S.ex].sort((a,b)=>(a.done-b.done)||((a.due||'9')<(b.due||'9')?-1:1)),n=S.ex.filter(x=>!x.done).length;
+ const row=x=>{const l=x.due?dl(x.due):null;return `<label class="blk ${x.done?'dn':''}" style="border-left:4px solid ${col(x.sub)}"><input type="checkbox" ${x.done?'checked':''} onchange="tgx('${x.id}')"><span style="flex:1"><b>${E(x.name)}</b><br><span class="mut">${E(x.sub)}${x.due?', para el '+fd(x.due)+(!x.done&&l<0?' (vencido)':!x.done&&l<=2?' (cerca)':''):''}</span></span><button class="x" onclick="del('ex','${x.id}')" aria-label="Borrar">✕</button></label>`};
+ return `<div class="card"><h3>Añadir ejercicio</h3><input id="exn" placeholder="Ej.: Test del tema 3" style="margin-bottom:8px"><div class="row" style="margin-bottom:8px"><select id="exs">${subOpts()}</select><input id="exd" type="date" aria-label="Fecha límite"></div>${subAdd()}<button onclick="addEx()">Guardar ejercicio</button><p class="mut">La fecha límite es opcional. Si la pones, el ejercicio avisa cuando queda poco.</p>${msg?`<p style="color:var(--wn)">${msg}</p>`:''}</div>
+<div class="card"><h3>Mis ejercicios</h3><p class="mut">${n?'Te quedan '+n+' por hacer.':'Todo al día.'} Haz uno o dos al día para no acumularlos.</p>${ex.map(row).join('')||'<p class="mut">Aún no hay ejercicios.</p>'}</div>`}
+function prox(){const ev=S.ev.filter(e=>dl(e.date)>=0).sort((a,b)=>a.date<b.date?-1:1).slice(0,3),ex=S.ex.filter(x=>!x.done).sort((a,b)=>(a.due||'9')<(b.due||'9')?-1:1).slice(0,3);
+ if(!ev.length&&!ex.length)return '';
+ return `<div class="card"><h3>Lo que viene</h3>${ev.map(e=>{const l=dl(e.date);return `<p><b>${E(e.name)}</b> <span class="tg ${l<=3?'w':''}">${l===0?'hoy':l===1?'mañana':'en '+l+' días'}</span></p>`}).join('')}${ex.length?`<p class="mut">Ejercicios pendientes: ${ex.map(x=>E(x.name)).join(', ')}.</p>`:''}</div>`}
+function hoy(){const w=wk(),i=TI(),h=w.h[i],g=gen(i,h),sb=g.b.filter(b=>b.k==='s'),dn=sb.filter(b=>S.done[dateKey(i)+'#'+b.n]).length;
+ let ds=new Date().toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});ds=ds[0].toUpperCase()+ds.slice(1);
+ const rows=g.b.map(b=>{if(b.k==='s'){const id=dateKey(i)+'#'+b.n,d=S.done[id];return `<label class="blk ${d?'dn':''}" style="border-left:4px solid ${col(b.sub)}"><input type="checkbox" ${d?'checked':''} onchange="tg('${id}')"><span class="t">${m2t(b.s)} a ${m2t(b.e)}</span><span><b>${E(b.sub)}</b><br><span class="mut">${b.e-b.s} min de estudio</span></span></label>`}
+  return `<div class="blk sm mut"><span class="t">${m2t(b.s)} a ${m2t(b.e)}</span>${b.k==='d'?'Descanso de '+(b.e-b.s)+' min':b.l}</div>`}).join('');
+ return `<div class="card"><h2>${ds}</h2><p class="mut">${h>0?`Hoy toca estudiar ${fmt(h)} h. Llevas ${dn} de ${sb.length} bloques.`:'Hoy no tienes horas de estudio: día libre.'}</p><div class="bar"><i style="width:${sb.length?dn/sb.length*100:0}%"></i></div></div>
+<div class="card"><h3>Consejo para hoy</h3><p>${E(tip||ltip())}</p>${'LanguageModel' in self?'<button class="g" id="ai" onclick="aiTip()">Pedir otro consejo a la IA del navegador</button>':''}</div>
+<div class="card">${rows||'<p class="mut">No hay bloques hoy.</p>'}${g.left>0?`<p style="color:var(--wn)">No caben ${g.left} min en tu franja. Amplíala en Ajustes o baja las horas.</p>`:''}</div>
+${prox()}<button class="g" onclick="tab='sem';msg='';draw();scrollTo(0,0)">Me ha surgido un imprevisto</button>`}
+function sem(){const w=wk(),st=stats(),t0=TI();
+ return `<div class="card"><h2>Resumen de la semana</h2><div class="row sp"><div style="flex:1"><big>${fmt(st.plan)} h</big><span class="mut">planificadas</span></div><div style="flex:1"><big>${fmt(st.plan/7)} h</big><span class="mut">media por día</span></div><div style="flex:1"><big>${fmt(st.done)} h</big><span class="mut">hechas</span></div></div><div class="bar"><i style="width:${st.plan?Math.min(100,st.done/st.plan*100):0}%"></i></div></div>
+<div class="card"><h3>Me ha surgido un imprevisto</h3><p class="mut">Elige el día y las horas de estudio que pierdes. Las reparto entre los días que quedan y recalculo la media.</p><div class="row"><select id="iday">${DF.map((d,i)=>`<option value="${i}" ${i===t0?'selected':''}>${d}</option>`).join('')}</select><input id="ih" type="number" min="0.25" max="12" step="0.25" value="1" aria-label="Horas perdidas"></div><button style="margin-top:10px" onclick="inc()">Reajustar plan</button>${msg?`<p><b>${msg}</b></p>`:''}</div>
+<div class="card"><h3>Horas por día</h3><p class="mut">Cámbialas a mano cuando quieras. La media se recalcula sola.</p><div class="grid">${w.h.map((h,i)=>`<label class="mut">${DAYS[i]}${i===t0?' (hoy)':''}<input type="number" min="0" max="12" step="0.25" value="${h}" onchange="ed(${i},this.value)"></label>`).join('')}</div></div>
+${w.log.length?`<div class="card"><h3>Cambios de esta semana</h3>${w.log.map(l=>`<p class="mut">${E(l)}</p>`).join('')}</div>`:''}`}
+function aju(){const p=S.p;
+ return `<div class="card"><h3>Tu perfil</h3><p>${E(p.name||'Sin nombre')}, ${E(p.fp||'sin ciclo indicado')}</p><p class="mut">Bloques de ${p.focus?25:50} min, descansos de ${p.focus?Math.max(p.brk,5):p.brk} min, comida a las ${p.lunch}, cena a las ${p.dinner}, estudio de ${p.start} a ${p.end}.</p><button class="g" onclick="redo()">Repetir el cuestionario</button></div>
+<div class="card"><h3>Mis asignaturas</h3><p class="mut">Añade todas las que necesites o quita las que ya no uses. Aparecen en el horario, en las fechas y en los ejercicios.</p><div class="row" style="flex-wrap:wrap;margin-bottom:10px">${p.subs.map((s,i)=>`<span class="tg" style="display:inline-flex;align-items:center;gap:4px;border-left:4px solid ${col(s)}">${E(s)}<button class="x" style="margin:0;padding:0 4px" onclick="delSub(${i})" aria-label="Quitar ${E(s)}">✕</button></span>`).join('')||'<span class="mut">Aún no tienes asignaturas.</span>'}</div>${subAdd()}${msg?`<p style="color:var(--wn)">${msg}</p>`:''}</div>
+<div class="card"><h3>Copia de seguridad</h3><p class="mut">Tus datos se guardan solo en este dispositivo. Para pasarlos a otro, copia el texto y pégalo allí.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button class="g" onclick="$('#bk').value=JSON.stringify(S)">Ver copia</button><button class="g" onclick="imp()">Importar</button></div></div>
+<div class="card"><h3>Compartir con amigos</h3><p class="mut">Pásales el enlace. Cada persona hace su propio cuestionario y su plan se queda en su dispositivo: nadie ve el de otro.</p></div>`}
+function draw(){const a=$('#app');
+ if(!S.p||W){if(!W)W={i:0,a:{...DEF,hours:[...DEF.hours]}};
+  a.innerHTML=`<div class="w"><h1>Vamos a organizarte</h1><p class="mut">Pregunta ${W.i+1} de ${Q.length}</p><div class="bar"><i style="width:${(W.i+1)/Q.length*100}%"></i></div>${wiz()}</div>`;
+  const f=$('#f');if(f&&f.type==='text')f.focus();return}
+ const T=[['hoy','Hoy'],['sem','Semana'],['fec','Fechas'],['eje','Ejercicios'],['aju','Ajustes']];
+ a.innerHTML=`<div class="w"><h1>Hola${S.p.name?', '+E(S.p.name):''}</h1><div class="tabs">${T.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';msg='';draw()">${l}</button>`).join('')}</div>${tab==='hoy'?hoy():tab==='sem'?sem():tab==='fec'?fechas():tab==='eje'?ejer():aju()}</div>`}
+draw();
+</script></body></html>

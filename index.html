@@ -1,6 +1,10 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2563a8">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Mi planificador de estudios</title>
 <meta name="claude:search" content="Planificador de estudios con cuestionario inicial. Crea un horario diario con bloques de estudio, descansos y comidas, calcula la media semanal de horas y reajusta el plan solo cuando surge un imprevisto. Incluye fechas de exámenes y trabajos y una lista de ejercicios y asignaturas que se pueden añadir y quitar, para no ir con prisas. Pensado para estudiantes de FP. Los datos se guardan en el propio dispositivo. Parecido a una agenda con técnica Pomodoro.">
 <style>
@@ -164,6 +168,7 @@ ${w.log.length?`<div class="card"><h3>Cambios de esta semana</h3>${w.log.map(l=>
 function aju(){const p=S.p;
  return `<div class="card"><h3>Tu perfil</h3><p>${E(p.name||'Sin nombre')}, ${E(p.fp||'sin ciclo indicado')}</p><p class="mut">Bloques de ${p.focus?25:50} min, descansos de ${p.focus?Math.max(p.brk,5):p.brk} min, comida a las ${p.lunch}, cena a las ${p.dinner}, estudio de ${p.start} a ${p.end}.</p><button class="g" onclick="redo()">Repetir el cuestionario</button></div>
 <div class="card"><h3>Mis asignaturas</h3><p class="mut">Añade todas las que necesites o quita las que ya no uses. Aparecen en el horario, en las fechas y en los ejercicios.</p><div class="row" style="flex-wrap:wrap;margin-bottom:10px">${p.subs.map((s,i)=>`<span class="tg" style="display:inline-flex;align-items:center;gap:4px;border-left:4px solid ${col(s)}">${E(s)}<button class="x" style="margin:0;padding:0 4px" onclick="delSub(${i})" aria-label="Quitar ${E(s)}">✕</button></span>`).join('')||'<span class="mut">Aún no tienes asignaturas.</span>'}</div>${subAdd()}${msg?`<p style="color:var(--wn)">${msg}</p>`:''}</div>
+<div class="card"><h3>Instalar como aplicación</h3><p class="mut">Se abre como una app, con su icono, y funciona también sin conexión.</p>${IP?'<button onclick="inst()">Instalar aplicación</button>':'<p class="mut">En el ordenador, con Chrome o Edge: pulsa el icono de instalar que aparece a la derecha de la barra de direcciones. En Android: menú de tres puntos y «Instalar aplicación». En iPhone: botón Compartir y «Añadir a pantalla de inicio».</p>'}</div>
 <div class="card"><h3>Copia de seguridad</h3><p class="mut">Tus datos se guardan solo en este dispositivo. Para pasarlos a otro, copia el texto y pégalo allí.</p><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button class="g" onclick="$('#bk').value=JSON.stringify(S)">Ver copia</button><button class="g" onclick="imp()">Importar</button></div></div>
 <div class="card"><h3>Compartir con amigos</h3><p class="mut">Pásales el enlace. Cada persona hace su propio cuestionario y su plan se queda en su dispositivo: nadie ve el de otro.</p></div>`}
 function draw(){const a=$('#app');
@@ -172,5 +177,8 @@ function draw(){const a=$('#app');
   const f=$('#f');if(f&&f.type==='text')f.focus();return}
  const T=[['hoy','Hoy'],['sem','Semana'],['fec','Fechas'],['eje','Ejercicios'],['aju','Ajustes']];
  a.innerHTML=`<div class="w"><h1>Hola${S.p.name?', '+E(S.p.name):''}</h1><div class="tabs">${T.map(([k,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';msg='';draw()">${l}</button>`).join('')}</div>${tab==='hoy'?hoy():tab==='sem'?sem():tab==='fec'?fechas():tab==='eje'?ejer():aju()}</div>`}
+let IP=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();IP=e;if(S.p&&!W&&tab==='aju')draw()});
+function inst(){if(!IP)return;IP.prompt();IP=null;draw()}
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)navigator.serviceWorker.register('sw.js').catch(()=>{});
 draw();
 </script></body></html>
